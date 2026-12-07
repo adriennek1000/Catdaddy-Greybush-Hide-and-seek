@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Greybush & Catdaddy: Holiday Hide & Seek</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #18121e;
+            --cabinet-red: #b8293d;
+            --cabinet-gold: #f5b942;
+            --screen-border: #36283d;
+            --text-light: #fff9f0;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(184, 41, 61, 0.2) 0%, transparent 45%),
+                radial-gradient(circle at 80% 80%, rgba(46, 139, 87, 0.2) 0%, transparent 45%);
+            color: var(--text-light);
+            font-family: 'Fredoka', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 10px;
+            overflow-x: hidden;
+        }
+
+        /* Arcade Header & HUD */
+        .arcade-wrapper {
+            width: 100%;
+            max-width: 900px;
+            background: #251c2b;
+            border: 4px solid var(--cabinet-gold);
+            border-radius: 20px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7), inset 0 0 15px rgba(245, 185, 66, 0.25);
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .arcade-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, #8f1d2c, #b8293d);
+            border: 3px solid var(--cabinet-gold);
+            border-radius: 14px;
+            padding: 10px 16px;
+            gap: 10px;
+        }
+
+        .marquee-sub {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(0.55rem, 1.3vw, 0.7rem);
+            color: var(--cabinet-gold);
+            margin-top: 5px;
+            letter-spacing: 0.5px;
+        }
+
+        .game-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(0.85rem, 2.2vw, 1.25rem);
+            color: #fff;
+            text-shadow: 3px 3px 0px #3a0910;
+            letter-spacing: 1px;
+        }
+
+        .hud-stats {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(0.65rem, 1.6vw, 0.85rem);
+        }
+
+        .stat-pill {
+            background: rgba(0, 0, 0, 0.45);
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .timer-warning {
+            color: #ff5964;
+            animation: pulseText 0.5s infinite alternate;
+        }
+
+        @keyframes pulseText {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+
+        /* Canvas Container */
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            background: #2b211e;
+            border: 4px solid #4a3833;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.8);
+            cursor: pointer;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+
+        /* Overlay Screens (Start / Round End / Game Over) */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(20, 14, 24, 0.86);
+            backdrop-filter: blur(4px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 10;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .overlay-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(1.1rem, 3vw, 1.8rem);
+            color: var(--cabinet-gold);
+            text-shadow: 3px 3px 0 #7a1624;
+            margin-bottom: 14px;
+            line-height: 1.4;
+        }
+
+        .overlay-desc {
+            max-width: 560px;
+            font-size: clamp(0.95rem, 2vw, 1.1rem);
+            line-height: 1.5;
+            color: #f3e9dc;
+            margin-bottom: 20px;
+        }
+
+        .clue-tips {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 22px;
+        }
+
+        .tip-badge {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(245, 185, 66, 0.5);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 0.85rem;
+            color: #ffe8b3;
+        }
+
+        /* Arcade Buttons Row (Outside Canvas) */
+        .controls-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 4px 2px;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .arcade-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(0.68rem, 1.6vw, 0.82rem);
+            padding: 12px 18px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            color: #fff;
+            background: linear-gradient(180deg, #e63946 0%, #9e1b26 100%);
+            box-shadow: 0 5px 0 #590d14, 0 8px 15px rgba(0, 0, 0, 0.4);
+            transition: transform 0.1s, box-shadow 0.1s, filter 0.15s;
+            text-transform: uppercase;
+        }
+
+        .arcade-btn:hover {
+            filter: brightness(1.1);
+        }
+
+        .arcade-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #590d14, 0 3px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        .arcade-btn.gold {
+            background: linear-gradient(180deg, #f7b733 0%, #fc4a1a 100%);
+            box-shadow: 0 5px 0 #8a2408, 0 8px 15px rgba(0, 0, 0, 0.4);
+            color: #fff;
+            text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .arcade-btn.gold:active {
+            box-shadow: 0 1px 0 #8a2408;
+        }
+
+        .arcade-btn.secondary {
+            background: linear-gradient(180deg, #4a5568 0%, #2d3748 100%);
+            box-shadow: 0 5px 0 #1a202c;
+        }
+
+        .arcade-btn.secondary:active {
+            box-shadow: 0 1px 0 #1a202c;
+        }
+
+        .controls-hint {
+            font-size: 0.85rem;
+            color: #cbb8d4;
+        }
+
+        @media (max-width: 640px) {
+            .arcade-header {
+                justify-content: center;
+                text-align: center;
+            }
+            .controls-bar {
+                justify-content: center;
+            }
+            .controls-hint {
+                width: 100%;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="arcade-wrapper">
+    <!-- Top Arcade HUD & Marquee Banner -->
+    <div class="arcade-header">
+        <div>
+            <div class="game-title">🎄 GREYBUSH & CATDADDY</div>
+            <div class="marquee-sub">HOLIDAY HIDE & SEEK • CATDADDY: HIDING</div>
+        </div>
+        <div class="hud-stats">
+            <div class="stat-pill" title="Level">LVL <span id="hud-level">1</span></div>
+            <div class="stat-pill" title="Greybush's Score">PTS <span id="hud-score">0</span></div>
+            <div class="stat-pill" title="Greybush's Guesses Left" id="hud-hearts">❤️❤️❤️</div>
+            <div class="stat-pill" title="Time Remaining">⏱️ <span id="hud-timer">25</span>s</div>
+        </div>
+    </div>
+
+    <!-- Main Game Canvas Stage -->
+    <div class="canvas-container" id="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Start / Title Screen Overlay -->
+        <div class="overlay-screen" id="start-overlay">
+            <div class="overlay-title">GREYBUSH & CATDADDY:<br>HOLIDAY HIDE & SEEK</div>
+            <p class="overlay-desc">
+                Startled tuxedo cat <b>Catdaddy</b> has dashed into the festive living room! 
+                Guide <b>Greybush</b> in her iconic candy-cane holiday swimwear to search furniture and boxes before time runs out!
+            </p>
+            <div class="clue-tips">
+                <span class="tip-badge">👀 Watch for Catdaddy's yellow eyes</span>
+                <span class="tip-badge">📦 Look for wiggling boxes & sofa cushions</span>
+                <span class="tip-badge">🐾 Listen for Catdaddy's "Meow!" clues</span>
+            </div>
+            <button class="arcade-btn gold" id="btn-start-game">▶ PLAY WITH GREYBUSH</button>
+        </div>
+
+        <!-- Round / Game Over Overlay -->
+        <div class="overlay-screen hidden" id="end-overlay">
+            <div class="overlay-title" id="end-title">GREYBUSH FOUND CATDADDY!</div>
+            <p class="overlay-desc" id="end-desc">
+                Time Bonus: +450 pts! Ready for the next round?
+            </p>
+            <button class="arcade-btn gold" id="btn-next-round">NEXT LEVEL ▶</button>
+        </div>
+    </div>
+
+    <!-- External Controls Bar -->
+    <div class="controls-bar">
+        <div class="btn-group">
+            <button class="arcade-btn" id="btn-search-action">🔍 GREYBUSH: SEARCH</button>
+            <button class="arcade-btn secondary" id="btn-restart">↻ RESTART</button>
+            <button class="arcade-btn secondary" id="btn-mute">🔊 SOUND: ON</button>
+        </div>
+        <div class="controls-hint">
+            Tap any spot for Greybush to check • Or use <b>WASD / Arrows + Space</b>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * GREYBUSH & CATDADDY: HOLIDAY HIDE & SEEK
+ * Retro 2D Arcade Hide-and-Seek Game
+ * Starring Greybush (in candy-cane holiday swimwear) and Catdaddy (the startled tuxedo cat).
+ */
+
+// ==========================================
+// 1. RETRO WEB AUDIO SYNTHESIZER
+// ==========================================
+class ArcadeAudio {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    playTone(freq, type, duration, vol = 0.12, slideTo = null) {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+    }
+
+    playStep() {
+        this.playTone(140, 'triangle', 0.05, 0.05, 90);
+    }
+
+    playMeow() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.linearRampToValueAtTime(760, now + 0.12);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.38);
+
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.12, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.4);
+    }
+
+    playRustle() {
+        this.playTone(220, 'square', 0.08, 0.07, 160);
+        setTimeout(() => this.playTone(280, 'square', 0.08, 0.07, 190), 70);
+    }
+
+    playWrong() {
+        this.playTone(180, 'sawtooth', 0.18, 0.12, 130);
+        setTimeout(() => this.playTone(135, 'sawtooth', 0.25, 0.12, 95), 160);
+    }
+
+    playFoundFanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((n, idx) => {
+            setTimeout(() => {
+                this.playTone(n, 'square', 0.16, 0.12);
+            }, idx * 95);
+        });
+        setTimeout(() => this.playMeow(), 200);
+    }
+
+    playTick() {
+        this.playTone(880, 'sine', 0.04, 0.06);
+    }
+
+    playGameOver() {
+        const notes = [392.00, 349.23, 329.63, 261.63];
+        notes.forEach((n, idx) => {
+            setTimeout(() => {
+                this.playTone(n, 'sawtooth', 0.24, 0.11);
+            }, idx * 180);
+        });
+    }
+}
+
+const sfx = new ArcadeAudio();
+
+// ==========================================
+// 2. GAME STATE & CONFIGURATION
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('canvas-container');
+
+// Logical internal resolution for crisp pixel-arcade rendering
+const LOGICAL_W = 800;
+const LOGICAL_H = 500;
+
+function resizeCanvas() {
+    canvas.width = LOGICAL_W;
+    canvas.height = LOGICAL_H;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const state = {
+    mode: 'START', // 'START', 'HIDING_ANIM', 'PLAYING', 'FOUND_ANIM', 'ROUND_END', 'GAME_OVER'
+    level: 1,
+    score: 0,
+    streak: 0,
+    hearts: 3,
+    maxHearts: 3,
+    timeLeft: 25,
+    lastSecondTick: 0,
+    catSpotIndex: 0,
+    clueTimer: 0,
+    activeClue: null, // { spotIndex, type: 'EYES' | 'TAIL' | 'SHAKE' | 'MEOW', timer }
+    particles: [],
+    floatingTexts: [],
+    decoys: [
+        { icon: '🎄', label: 'Tangled Ornament!' },
+        { icon: '🧶', label: 'Just a Yarn Ball!' },
+        { icon: '🧦', label: 'Holiday Sock!' },
+        { icon: '🐭', label: 'Squeaky Toy Mouse!' },
+        { icon: '🍪', label: 'Half-eaten Cookie!' }
+    ]
+};
+// Player: Greybush (in red-and-white striped candy-cane bikini with fluffy white trim)
+const player = {
+    name: 'GREYBUSH',
+    x: 400,
+    y: 350,
+    targetX: null,
+    targetY: null,
+    targetSpotIndex: null,
+    speed: 230,
+    facing: 1, // 1 = right, -1 = left
+    walkCycle: 0,
+    isMoving: false,
+    searchAnimTimer: 0
+};
+
+// Cat: Catdaddy (Tuxedo black & white cat with wide startled yellow eyes)
+const cat = {
+    name: 'CATDADDY',
+    x: 400,
+    y: 260,
+    startX: 400,
+    startY: 260,
+    destX: 400,
+    destY: 260,
+    progress: 0,
+    visible: false,
+    startledJump: 0
+};
+
+// Interactive Hiding Spots in the Cozy Holiday Living Room
+// Coordinates are in logical 800x500 space
+const allHidingSpots = [
+    {
+        id: 'tree',
+        name: 'Scraggly Christmas Tree',
+        x: 115, y: 215, w: 105, h: 155,
+        standX: 155, standY: 310,
+        checked: false, shakeTimer: 0, minLevel: 1
+    },
+    {
+        id: 'curtains',
+        name: 'Festive Window Curtains',
+        x: 280, y: 120, w: 115, h: 135,
+        standX: 280, standY: 235,
+        checked: false, shakeTimer: 0, minLevel: 1
+    },
+    {
+        id: 'sofa',
+        name: 'Holiday Velvet Sofa',
+        x: 485, y: 215, w: 150, h: 95,
+        standX: 485, standY: 280,
+        checked: false, shakeTimer: 0, minLevel: 1
+    },
+    {
+        id: 'armchair',
+        name: 'Plush Velvet Armchair',
+        x: 685, y: 225, w: 115, h: 110,
+        standX: 625, standY: 285,
+        checked: false, shakeTimer: 0, minLevel: 1
+    },
+    {
+        id: 'box_big',
+        name: 'Cardboard Moving Box',
+        x: 245, y: 380, w: 88, h: 72,
+        standX: 245, standY: 345,
+        checked: false, shakeTimer: 0, minLevel: 1
+    },
+    {
+        id: 'presents',
+        name: 'Holiday Gift Pile',
+        x: 475, y: 390, w: 115, h: 75,
+        standX: 475, standY: 345,
+        checked: false, shakeTimer: 0, minLevel: 1
+    },
+    {
+        id: 'hamper',
+        name: 'Woven Laundry Basket',
+        x: 685, y: 395, w: 82, h: 80,
+        standX: 625, standY: 395,
+        checked: false, shakeTimer: 0, minLevel: 2
+    },
+    {
+        id: 'ottoman',
+        name: 'Knitted Pouf Ottoman',
+        x: 105, y: 410, w: 85, h: 62,
+        standX: 155, standY: 395,
+        checked: false, shakeTimer: 0, minLevel: 3
+    }
+];
+
+let activeSpots = [];
+
+// Keyboard tracking
+const keys = {};
+window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+    }
+    if (e.code === 'Space' || e.code === 'Enter') {
+        if (state.mode === 'PLAYING') {
+            checkNearestSpot();
+        }
+    }
+    // Cancel click-to-move if user starts using keyboard
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+        player.targetX = null;
+        player.targetY = null;
+        player.targetSpotIndex = null;
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+});
+
+// ==========================================
+// 3. INPUT HANDLING (CLICK / TAP ON CANVAS)
+// ==========================================
+function handleCanvasPointer(clientX, clientY) {
+    if (state.mode !== 'PLAYING') return;
+    sfx.init();
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = LOGICAL_W / rect.width;
+    const scaleY = LOGICAL_H / rect.height;
+    const clickX = (clientX - rect.left) * scaleX;
+    const clickY = (clientY - rect.top) * scaleY;
+
+    // Check if player tapped a hiding spot
+    let clickedSpotIdx = -1;
+    for (let i = 0; i < activeSpots.length; i++) {
+        const s = activeSpots[i];
+        const pad = 16;
+        if (
+            clickX >= s.x - s.w / 2 - pad &&
+            clickX <= s.x + s.w / 2 + pad &&
+            clickY >= s.y - s.h / 2 - pad &&
+            clickY <= s.y + s.h / 2 + pad
+        ) {
+            clickedSpotIdx = i;
+            break;
+        }
+    }
+
+    if (clickedSpotIdx !== -1) {
+        const spot = activeSpots[clickedSpotIdx];
+        if (spot.checked) {
+            addFloatingText(spot.x, spot.y - 30, 'Greybush checked here!', '#cccccc');
+            return;
+        }
+        player.targetX = spot.standX;
+        player.targetY = spot.standY;
+        player.targetSpotIndex = clickedSpotIdx;
+    } else {
+        // Walk to clicked floor position
+        player.targetX = Math.max(60, Math.min(LOGICAL_W - 60, clickX));
+        player.targetY = Math.max(215, Math.min(LOGICAL_H - 45, clickY));
+        player.targetSpotIndex = null;
+    }
+}
+
+canvas.addEventListener('click', (e) => {
+    handleCanvasPointer(e.clientX, e.clientY);
+});
+
+canvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 0) {
+        handleCanvasPointer(e.touches[0].clientX, e.touches[0].clientY);
+    }
+}, { passive: true });
+
+// ==========================================
+// 4. GAMEPLAY FLOW & MECHANICS
+// ==========================================
+function updateHUD() {
+    document.getElementById('hud-level').textContent = state.level;
+    document.getElementById('hud-score').textContent = state.score;
+    
+    let heartsStr = '';
+    for (let i = 0; i < state.maxHearts; i++) {
+        heartsStr += i < state.hearts ? '❤️' : '🖤';
+    }
+    document.getElementById('hud-hearts').textContent = heartsStr;
+
+    const timerEl = document.getElementById('hud-timer');
+    timerEl.textContent = Math.max(0, Math.ceil(state.timeLeft));
+    if (state.timeLeft <= 6 && state.mode === 'PLAYING') {
+        timerEl.classList.add('timer-warning');
+    } else {
+        timerEl.classList.remove('timer-warning');
+    }
+}
+
+function startNewGame() {
+    sfx.init();
+    state.level = 1;
+    state.score = 0;
+    state.streak = 0;
+    startRound();
+}
+
+function startRound() {
+    // Filter spots available for current level
+    activeSpots = allHidingSpots
+        .filter(s => s.minLevel <= state.level)
+        .map(s => ({ ...s, checked: false, shakeTimer: 0 }));
+
+    // Reset player to center-front of room
+    player.x = 400;
+    player.y = 330;
+    player.targetX = null;
+    player.targetY = null;
+    player.targetSpotIndex = null;
+    player.searchAnimTimer = 0;
+
+    // Round parameters scale with level
+    state.hearts = 3;
+    state.timeLeft = Math.max(14, 26 - (state.level - 1) * 2);
+    state.lastSecondTick = Math.ceil(state.timeLeft);
+    state.activeClue = null;
+    state.clueTimer = 1.4; // First clue appears quickly so player can observe
+    state.particles = [];
+    state.floatingTexts = [];
+
+    // Pick random hiding spot for Catdaddy
+    state.catSpotIndex = Math.floor(Math.random() * activeSpots.length);
+    const chosenSpot = activeSpots[state.catSpotIndex];
+
+    // Setup Catdaddy scurry animation from center to chosen hiding spot
+    cat.startX = 400;
+    cat.startY = 290;
+    cat.destX = chosenSpot.x;
+    cat.destY = chosenSpot.y + 10;
+    cat.x = cat.startX;
+    cat.y = cat.startY;
+    cat.progress = 0;
+    cat.visible = true;
+    cat.startledJump = 0;
+
+    state.mode = 'HIDING_ANIM';
+    document.getElementById('start-overlay').classList.add('hidden');
+    document.getElementById('end-overlay').classList.add('hidden');
+    updateHUD();
+    addFloatingText(400, 145, 'CATDADDY IS HIDING!', '#ffd166');
+    sfx.playMeow();
+}
+
+function triggerClue() {
+    if (state.mode !== 'PLAYING') return;
+    const spot = activeSpots[state.catSpotIndex];
+    const clueTypes = ['EYES', 'TAIL', 'SHAKE', 'MEOW'];
+    const chosenType = clueTypes[Math.floor(Math.random() * clueTypes.length)];
+
+    state.activeClue = {
+        spotIndex: state.catSpotIndex,
+        type: chosenType,
+        timer: 1.5
+    };
+
+    if (chosenType === 'SHAKE') {
+        spot.shakeTimer = 1.1;
+        sfx.playRustle();
+    } else if (chosenType === 'MEOW') {
+        sfx.playMeow();
+    }
+}
+
+function getNearestSpotIndex() {
+    let bestIdx = -1;
+    let bestDist = 115; // Max search reach
+    activeSpots.forEach((s, i) => {
+        const dx = player.x - s.x;
+        const dy = player.y - s.y;
+        const d = Math.hypot(dx, dy);
+        if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+        }
+    });
+    return bestIdx;
+}
+
+function checkNearestSpot() {
+    if (state.mode !== 'PLAYING') return;
+    const idx = getNearestSpotIndex();
+    if (idx === -1) {
+        addFloatingText(player.x, player.y - 72, 'Walk Greybush closer to an item!', '#ffe8b3');
+        return;
+    }
+    inspectSpot(idx);
+}
+
+function inspectSpot(idx) {
+    const spot = activeSpots[idx];
+    if (!spot || spot.checked) return;
+
+    // Face the spot
+    player.facing = spot.x >= player.x ? 1 : -1;
+    player.searchAnimTimer = 0.45;
+    spot.shakeTimer = 0.45;
+    sfx.playRustle();
+
+    if (idx === state.catSpotIndex) {
+        // GREYBUSH FOUND CATDADDY!
+        spot.checked = true;
+        state.mode = 'FOUND_ANIM';
+        cat.x = spot.x;
+        cat.y = spot.y - 10;
+        cat.visible = true;
+        cat.startledJump = 1.0;
+
+        const timeBonus = Math.round(state.timeLeft * 25);
+        const levelBonus = state.level * 150;
+        state.streak += 1;
+        const streakBonus = state.streak > 1 ? (state.streak - 1) * 100 : 0;
+        const totalRoundPts = timeBonus + levelBonus + streakBonus;
+        state.score += totalRoundPts;
+
+        sfx.playFoundFanfare();
+        spawnConfetti(spot.x, spot.y - 20, 45);
+        addFloatingText(spot.x, spot.y - 62, `GREYBUSH FOUND CATDADDY! +${totalRoundPts}`, '#4ade80');
+        updateHUD();
+
+        setTimeout(() => {
+            showEndOverlay(
+                `🎉 GREYBUSH FOUND CATDADDY!`,
+                `Level ${state.level} Cleared!\nTime Bonus: +${timeBonus} • Level Bonus: +${levelBonus}${streakBonus ? ` • Streak: +${streakBonus}` : ''}`,
+                'NEXT LEVEL ▶',
+                () => {
+                    state.level += 1;
+                    startRound();
+                }
+            );
+        }, 1600);
+
+    } else {
+        // WRONG SPOT!
+        spot.checked = true;
+        state.hearts -= 1;
+        state.streak = 0;
+        sfx.playWrong();
+        updateHUD();
+
+        const decoy = state.decoys[Math.floor(Math.random() * state.decoys.length)];
+        addFloatingText(spot.x, spot.y - 35, `${decoy.icon} ${decoy.label}`, '#ff6b6b');
+
+        if (state.hearts <= 0) {
+            // Reveal where Catdaddy was hiding
+            const actualSpot = activeSpots[state.catSpotIndex];
+            cat.x = actualSpot.x;
+            cat.y = actualSpot.y - 10;
+            cat.visible = true;
+            state.mode = 'GAME_OVER';
+            sfx.playGameOver();
+            addFloatingText(actualSpot.x, actualSpot.y - 55, 'CATDADDY ESCAPED!', '#ff6b6b');
+
+            setTimeout(() => {
+                showEndOverlay(
+                    '😿 CATDADDY ESCAPED!',
+                    `Greybush ran out of guesses! Catdaddy was hiding in the ${actualSpot.name}.\nFinal Score: ${state.score} pts`,
+                    '↻ PLAY AGAIN',
+                    startNewGame
+                );
+            }, 1300);
+        }
+    }
+}
+
+function showEndOverlay(title, desc, btnLabel, callback) {
+    const overlay = document.getElementById('end-overlay');
+    document.getElementById('end-title').textContent = title;
+    document.getElementById('end-desc').innerText = desc;
+    const btn = document.getElementById('btn-next-round');
+    btn.textContent = btnLabel;
+    btn.onclick = callback;
+    overlay.classList.remove('hidden');
+}
+
+function spawnConfetti(x, y, count) {
+    const colors = ['#ff4d6d', '#ffd166', '#06d6a0', '#ffffff', '#4cc9f0'];
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 70 + Math.random() * 190;
+        state.particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 90,
+            size: 4 + Math.random() * 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 1.0 + Math.random() * 0.6
+        });
+    }
+}
+
+function addFloatingText(x, y, text, color) {
+    state.floatingTexts.push({
+        x, y, text, color,
+        life: 1.4
+    });
+}
+
+// ==========================================
+// 5. UPDATE LOOP
+// ==========================================
+let lastTime = 0;
+
+function update(dt) {
+    // Update particles
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 320 * dt; // gravity
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    // Update floating texts
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= 32 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+    }
+
+    // Update spot shake timers
+    activeSpots.forEach(s => {
+        if (s.shakeTimer > 0) s.shakeTimer = Math.max(0, s.shakeTimer - dt);
+    });
+
+    if (player.searchAnimTimer > 0) {
+        player.searchAnimTimer = Math.max(0, player.searchAnimTimer - dt);
+    }
+
+    // 1. Catdaddy scurrying to hide at start of round
+    if (state.mode === 'HIDING_ANIM') {
+        const scurrySpeed = 1.4 + state.level * 0.25;
+        cat.progress += dt * scurrySpeed;
+        if (cat.progress >= 1) {
+            cat.progress = 1;
+            cat.visible = false;
+            state.mode = 'PLAYING';
+            addFloatingText(400, 150, 'GREYBUSH IS ON THE HUNT!', '#ffd166');
+        } else {
+            // Smooth arc scurry
+            const t = cat.progress;
+            cat.x = cat.startX + (cat.destX - cat.startX) * t;
+            cat.y = cat.startY + (cat.destY - cat.startY) * t - Math.sin(t * Math.PI) * 35;
+        }
+        return;
+    }
+
+    // 2. Found animation bounce
+    if (state.mode === 'FOUND_ANIM') {
+        if (cat.startledJump > 0) {
+            cat.startledJump = Math.max(0, cat.startledJump - dt * 1.4);
+        }
+        return;
+    }
+
+    if (state.mode !== 'PLAYING') return;
+
+    // 3. Countdown Timer
+    state.timeLeft -= dt;
+    const currentCeil = Math.ceil(state.timeLeft);
+    if (currentCeil !== state.lastSecondTick) {
+        state.lastSecondTick = currentCeil;
+        if (currentCeil <= 5 && currentCeil > 0) sfx.playTick();
+        updateHUD();
+    }
+
+    if (state.timeLeft <= 0) {
+        state.timeLeft = 0;
+        updateHUD();
+        const actualSpot = activeSpots[state.catSpotIndex];
+        cat.x = actualSpot.x;
+        cat.y = actualSpot.y - 10;
+        cat.visible = true;
+        state.mode = 'GAME_OVER';
+        sfx.playGameOver();
+        addFloatingText(actualSpot.x, actualSpot.y - 55, 'CATDADDY ESCAPED!', '#ff6b6b');
+
+        setTimeout(() => {
+            showEndOverlay(
+                '⏰ CATDADDY ESCAPED!',
+                `Time ran out on Greybush! Catdaddy stayed hidden in the ${actualSpot.name}.\nFinal Score: ${state.score} pts`,
+                '↻ PLAY AGAIN',
+                startNewGame
+            );
+        }, 1200);
+        return;
+    }
+
+    // 4. Periodic Subtle Clues
+    if (state.activeClue) {
+        state.activeClue.timer -= dt;
+        if (state.activeClue.timer <= 0) {
+            state.activeClue = null;
+        }
+    } else {
+        state.clueTimer -= dt;
+        if (state.clueTimer <= 0) {
+            triggerClue();
+            // Clues become slightly less frequent in higher levels
+            state.clueTimer = Math.max(1.8, 2.6 + state.level * 0.25);
+        }
+    }
+
+    // 5. Player Movement (Keyboard or Click-to-Move)
+    let moveX = 0;
+    let moveY = 0;
+
+    if (keys['ArrowLeft'] || keys['KeyA']) moveX -= 1;
+    if (keys['ArrowRight'] || keys['KeyD']) moveX += 1;
+    if (keys['ArrowUp'] || keys['KeyW']) moveY -= 1;
+    if (keys['ArrowDown'] || keys['KeyS']) moveY += 1;
+
+    if (moveX !== 0 || moveY !== 0) {
+        const len = Math.hypot(moveX, moveY);
+        moveX /= len;
+        moveY /= len;
+        player.x += moveX * player.speed * dt;
+        player.y += moveY * player.speed * dt;
+        if (moveX !== 0) player.facing = moveX > 0 ? 1 : -1;
+        player.isMoving = true;
+    } else if (player.targetX !== null && player.targetY !== null) {
+        const dx = player.targetX - player.x;
+        const dy = player.targetY - player.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 6) {
+            player.x += (dx / dist) * player.speed * dt;
+            player.y += (dy / dist) * player.speed * dt;
+            if (Math.abs(dx) > 2) player.facing = dx > 0 ? 1 : -1;
+            player.isMoving = true;
+        } else {
+            player.x = player.targetX;
+            player.y = player.targetY;
+            player.targetX = null;
+            player.targetY = null;
+            player.isMoving = false;
+
+            if (player.targetSpotIndex !== null) {
+                const idxToInspect = player.targetSpotIndex;
+                player.targetSpotIndex = null;
+                inspectSpot(idxToInspect);
+            }
+        }
+    } else {
+        player.isMoving = false;
+    }
+
+    // Keep player inside cozy living room floor bounds
+    player.x = Math.max(55, Math.min(LOGICAL_W - 55, player.x));
+    player.y = Math.max(215, Math.min(LOGICAL_H - 42, player.y));
+
+    if (player.isMoving) {
+        const prevCycle = Math.floor(player.walkCycle);
+        player.walkCycle += dt * 10;
+        if (Math.floor(player.walkCycle) !== prevCycle && Math.floor(player.walkCycle) % 2 === 0) {
+            sfx.playStep();
+        }
+    } else {
+        player.walkCycle = 0;
+    }
+}
+
+// ==========================================
+// 6. CUSTOM RETRO SPRITE & ROOM RENDERING
+// ==========================================
+function drawRoomBackground() {
+    // Cozy warm wallpaper
+    ctx.fillStyle = '#4a2c36';
+    ctx.fillRect(0, 0, LOGICAL_W, 225);
+
+    // Subtle festive wallpaper stripes
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    for (let x = 0; x < LOGICAL_W; x += 40) {
+        ctx.fillRect(x, 0, 16, 225);
+    }
+
+    // Wood wainscoting & baseboard
+    ctx.fillStyle = '#361f18';
+    ctx.fillRect(0, 185, LOGICAL_W, 40);
+    ctx.fillStyle = '#5c382b';
+    ctx.fillRect(0, 182, LOGICAL_W, 6);
+
+    // Warm hardwood floor
+    ctx.fillStyle = '#7c4d34';
+    ctx.fillRect(0, 225, LOGICAL_W, LOGICAL_H - 225);
+
+    // Wood plank lines
+    ctx.strokeStyle = '#5e3722';
+    ctx.lineWidth = 2;
+    // Framed Beach Holiday Photo on left wall (Easter egg nod to Greybush & Catdaddy!)
+    ctx.fillStyle = '#f5b942';
+    ctx.fillRect(180, 68, 66, 52);
+    ctx.fillStyle = '#8ecae6';
+    ctx.fillRect(185, 73, 56, 24);
+    ctx.fillStyle = '#e9c46a';
+    ctx.fillRect(185, 97, 56, 18);
+}
+
+function drawNameTag(x, y, label, bgColor) {
+    ctx.save();
+    ctx.font = 'bold 10px "Press Start 2P", monospace';
+    const textWidth = ctx.measureText(label).width;
+    const padX = 8;
+    const boxW = textWidth + padX * 2;
+    const boxH = 18;
+
+    ctx.fillStyle = 'rgba(20, 14, 24, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(x - boxW / 2, y - boxH / 2, boxW, boxH, 6);
+    ctx.fill();
+
+    ctx.strokeStyle = bgColor;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.fillStyle = bgColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y + 1);
+    ctx.restore();
+}
+
+function drawHidingSpot(spot, index) {
+    ctx.save();
+    let shakeX = 0;
+    if (spot.shakeTimer > 0) {
+        shakeX = Math.sin(spot.shakeTimer * 48) * 5;
+    }
+    ctx.translate(spot.x + shakeX, spot.y);
+
+    // Highlight ring if player is standing near this spot
+    const nearestIdx = getNearestSpotIndex();
+    if (state.mode === 'PLAYING' && nearestIdx === index && !spot.checked) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(0, spot.h / 2 - 4, spot.w * 0.56, 18, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Shadow under item
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(0, spot.h / 2 - 2, spot.w * 0.48, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw specific furniture / item art
+    if (spot.id === 'tree') {
+        // Scraggly Charlie-Brown-style Holiday Tree from the image!
+        // Trunk & sand/pot base
+        ctx.fillStyle = '#6b4423';
+        ctx.beginPath();
+        ctx.ellipse(0, 65, 28, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#4a2e16';
+        ctx.fillRect(-5, -55, 10, 120);
+
+        // Scraggly pine branches
+        ctx.strokeStyle = '#2d5a27';
+        ctx.lineCap = 'round';
+        const branches = [
+            [-45, 45, 45, 42],
+            [-40, 22, 42, 18],
+            [-32, -2, 34, -5],
+            [-24, -24, 24, -26],
+            [-14, -44, 15, -46]
+        ];
+        branches.forEach(b => {
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(b[0], b[1]);
+            ctx.quadraticCurveTo(0, b[1] + 8, b[2], b[3]);
+            ctx.stroke();
+        });
+        // Drooping top tip
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(0, -55);
+        ctx.quadraticCurveTo(8, -74, 18, -66);
+        ctx.stroke();
+
+        // Colorful ornaments
+        const ornaments = [
+            { x: -32, y: 44, c: '#e63946' },
+            { x: 30, y: 40, c: '#2a9d8f' },
+            { x: -24, y: 20, c: '#f4a261' },
+            { x: 25, y: 16, c: '#e63946' },
+            { x: -16, y: -4, c: '#e9c46a' },
+            { x: 18, y: -6, c: '#ffffff' },
+            { x: -10, y: -26, c: '#e63946' }
+        ];
+        ornaments.forEach(o => {
+            ctx.fillStyle = o.c;
+            ctx.beginPath();
+            ctx.arc(o.x, o.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+    } else if (spot.id === 'curtains') {
+        // Snowy Window + Festive Red Curtains
+        ctx.fillStyle = '#1d3557';
+        ctx.fillRect(-48, -58, 96, 110);
+        // Window panes
+        ctx.strokeStyle = '#f1faee';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(-48, -58, 96, 110);
+        ctx.beginPath();
+        ctx.moveTo(0, -58);
+        ctx.lineTo(0, 52);
+        ctx.moveTo(-48, -3);
+        ctx.lineTo(48, -3);
+        ctx.stroke();
+
+        // Snow dots outside window
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-30, -35, 4, 4);
+        ctx.fillRect(22, -20, 4, 4);
+        ctx.fillRect(-20, 20, 4, 4);
+        ctx.fillRect(28, 30, 4, 4);
+
+        // Curtains left & right
+        ctx.fillStyle = '#b8293d';
+        ctx.beginPath();
+        ctx.moveTo(-60, -64);
+        ctx.lineTo(-22, -64);
+        ctx.quadraticCurveTo(-36, 0, -56, 62);
+        ctx.lineTo(-64, 62);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(60, -64);
+        ctx.lineTo(22, -64);
+        ctx.quadraticCurveTo(36, 0, 56, 62);
+        ctx.lineTo(64, 62);
+        ctx.closePath();
+        ctx.fill();
+
+        // Curtain rod
+        ctx.fillStyle = '#f5b942';
+        ctx.fillRect(-68, -68, 136, 6);
+
+    } else if (spot.id === 'sofa') {
+        // Plush Holiday Velvet Sofa
+        // Backrest
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath();
+        ctx.roundRect(-68, -38, 136, 46, 14);
+        ctx.fill();
+        // Seat cushions
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath();
+        ctx.roundRect(-62, -4, 60, 32, 8);
+        ctx.roundRect(2, -4, 60, 32, 8);
+        ctx.fill();
+        // Rolled armrests
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath();
+        ctx.roundRect(-74, -14, 20, 44, 10);
+        ctx.roundRect(54, -14, 20, 44, 10);
+        ctx.fill();
+        // Gold & green festive throw pillows
+        ctx.fillStyle = '#2d6a4f';
+        ctx.beginPath();
+        ctx.roundRect(-48, -26, 26, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = '#f5b942';
+        ctx.beginPath();
+        ctx.roundRect(22, -26, 26, 22, 6);
+        ctx.fill();
+
+    } else if (spot.id === 'armchair') {
+        // Cozy Green Velvet Armchair
+        ctx.fillStyle = '#1b4332';
+        ctx.beginPath();
+        ctx.roundRect(-52, -48, 104, 85, 16);
+        ctx.fill();
+        // Seat cushion
+        ctx.fillStyle = '#2d6a4f';
+        ctx.beginPath();
+        ctx.roundRect(-42, -5, 84, 38, 10);
+        ctx.fill();
+        // Armrests
+        ctx.fillStyle = '#40916c';
+        ctx.beginPath();
+        ctx.roundRect(-60, -14, 22, 54, 10);
+        ctx.roundRect(38, -14, 22, 54, 10);
+        ctx.fill();
+        // Holiday throw pillow
+        ctx.fillStyle = '#e63946';
+        ctx.beginPath();
+        ctx.roundRect(-18, -32, 36, 28, 8);
+        ctx.fill();
+
+    } else if (spot.id === 'box_big') {
+        // Classic Cardboard Box (Cats love boxes!)
+        ctx.fillStyle = '#c68b59';
+        ctx.fillRect(-38, -24, 76, 54);
+        ctx.strokeStyle = '#6f4518';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-38, -24, 76, 54);
+        // Open box flaps
+        ctx.fillStyle = '#d4a373';
+        ctx.beginPath();
+        ctx.moveTo(-38, -24);
+        ctx.lineTo(-48, -10);
+        ctx.lineTo(-10, -10);
+        ctx.lineTo(0, -24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(38, -24);
+        ctx.lineTo(48, -10);
+        ctx.lineTo(10, -10);
+        ctx.lineTo(0, -24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+    } else if (spot.id === 'presents') {
+        // Stack of Festive Gift Boxes
+        // Large red box
+        ctx.fillStyle = '#d62828';
+        ctx.fillRect(-48, -12, 54, 44);
+        ctx.fillStyle = '#fcbf49';
+        ctx.fillRect(-25, -12, 8, 44);
+        ctx.fillRect(-48, 6, 54, 8);
+
+        // Medium green box
+        ctx.fillStyle = '#2a9d8f';
+        ctx.fillRect(-2, -4, 48, 36);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(18, -4, 8, 36);
+
+        // Top gold box
+        ctx.fillStyle = '#f77f00';
+        ctx.fillRect(-28, -36, 38, 24);
+        ctx.fillStyle = '#d62828';
+        ctx.fillRect(-12, -36, 6, 24);
+
+    } else if (spot.id === 'hamper') {
+        // Woven Laundry Hamper
+        ctx.fillStyle = '#bc8a5f';
+        ctx.beginPath();
+        ctx.moveTo(-32, -30);
+        ctx.lineTo(32, -30);
+        ctx.lineTo(25, 34);
+        ctx.lineTo(-25, 34);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#583101';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Rim & peeking cloth
+        ctx.fillStyle = '#f1faee';
+        ctx.beginPath();
+        ctx.ellipse(0, -30, 32, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+    } else if (spot.id === 'ottoman') {
+        // Round Knitted Pouf Ottoman
+        ctx.fillStyle = '#e07a5f';
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 38, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#3d405b';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+    }
+
+    // Dim badge if already searched
+    if (spot.checked) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.beginPath();
+        ctx.roundRect(-24, -14, 48, 24, 8);
+        ctx.fill();
+        ctx.fillStyle = '#ff6b6b';
+        ctx.font = 'bold 13px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('EMPTY', 0, 3);
+    }
+
+    ctx.restore();
+}
+
+/**
+ * Renders Greybush inspired by the uploaded image:
+ * Curvy Black woman with dark hair bun, warm rich brown skin tone,
+ * wearing a red-and-white striped candy-cane bikini with fluffy white trim.
+ */
+function drawLadyCharacter() {
+    ctx.save();
+    const bob = player.isMoving ? Math.abs(Math.sin(player.walkCycle)) * 5 : 0;
+    const searchLean = player.searchAnimTimer > 0 ? 8 * player.facing : 0;
+
+    ctx.translate(player.x + searchLean, player.y - bob);
+
+    // Floor shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, 36 + bob, 22, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.scale(player.facing, 1);
+
+    const skinTone = '#5c3324';
+    const skinHighlight = '#754433';
+
+    // Legs (animated stride)
+    const legSwing = player.isMoving ? Math.sin(player.walkCycle) * 8 : 0;
+    ctx.fillStyle = skinTone;
+    // Left leg
+    ctx.beginPath();
+    ctx.roundRect(-13 - legSwing * 0.5, 10, 11, 26, 5);
+    ctx.fill();
+    // Right leg
+    ctx.beginPath();
+    ctx.roundRect(2 + legSwing * 0.5, 10, 11, 26, 5);
+    ctx.fill();
+
+    // Curvy Torso & Hips
+    ctx.fillStyle = skinTone;
+    ctx.beginPath();
+    ctx.ellipse(0, -4, 18, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Candy-Cane Red & White Striped Bikini Bottoms
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 18, 11, 0, 0, Math.PI);
+    ctx.clip();
+    ctx.fillStyle = '#d62828';
+    ctx.fillRect(-20, 0, 40, 22);
+    // Diagonal white candy-cane stripes
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    for (let sx = -24; sx < 28; sx += 10) {
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx + 10, 22);
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    // Fluffy White Trim on Bikini Bottoms
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-17, 7);
+    ctx.quadraticCurveTo(0, 12, 17, 7);
+    ctx.stroke();
+
+    // Candy-Cane Striped Bikini Top
+    ctx.fillStyle = '#d62828';
+    ctx.beginPath();
+    ctx.ellipse(-7, -11, 8, 7, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(7, -11, 8, 7, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    // White fluffy trim on bikini top
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(-7, -11, 8, 0.2, Math.PI - 0.1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(7, -11, 8, 0.1, Math.PI - 0.2);
+    ctx.stroke();
+
+    // Bikini halter strap
+    ctx.strokeStyle = '#d62828';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-6, -17);
+    ctx.lineTo(0, -27);
+    ctx.lineTo(6, -17);
+    ctx.stroke();
+
+    // Arms (reaching forward slightly when searching)
+    const armReach = player.searchAnimTimer > 0 ? 12 : (player.isMoving ? -legSwing * 0.6 : 0);
+    ctx.fillStyle = skinTone;
+    ctx.beginPath();
+    ctx.roundRect(10, -16, 9, 20, 4);
+    ctx.fill();
+    // Extended front searching hand
+    ctx.beginPath();
+    ctx.arc(16 + armReach * 0.5, 2 - armReach * 0.4, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = skinTone;
+    ctx.beginPath();
+    ctx.arc(0, -34, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair & Bun
+    ctx.fillStyle = '#181414';
+    ctx.beginPath();
+    ctx.arc(-1, -36, 13.5, Math.PI * 0.85, Math.PI * 2.05);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-8, -45, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expressive Eyes & Brows
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(6, -34, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111111';
+    ctx.beginPath();
+    ctx.arc(7, -34, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Determined/focused brow
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(3, -38);
+    ctx.lineTo(10, -36.5);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Floating Character Name Tag for Greybush
+    drawNameTag(player.x, player.y - bob - 64, 'GREYBUSH', '#ff758f');
+}
+
+/**
+ * Renders Catdaddy the Tuxedo Cat matching the uploaded image:
+ * Black fur, crisp white chest bib, white muzzle & whiskers,
+ * white front paws, and wide startled yellow eyes!
+ */
+function drawTuxedoCat(x, y, scale = 1, jumpOffset = 0) {
+    ctx.save();
+    ctx.translate(x, y - jumpOffset);
+    ctx.scale(scale, scale);
+
+    // Shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(0, 18 + jumpOffset, 18, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Swishing Black Tail
+    ctx.strokeStyle = '#16161a';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(10, 8);
+    ctx.quadraticCurveTo(26, -6, 22, -20);
+    ctx.stroke();
+
+    // Black Body
+    ctx.fillStyle = '#16161a';
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 15, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp White Chest Bib
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 9, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // White Paws
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(-7, 16, 5, 3.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(7, 16, 5, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cat Head
+    ctx.fillStyle = '#16161a';
+    ctx.beginPath();
+    ctx.arc(0, -12, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pointy Cat Ears
+    ctx.beginPath();
+    ctx.moveTo(-12, -18);
+    ctx.lineTo(-14, -31);
+    ctx.lineTo(-3, -23);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(12, -18);
+    ctx.lineTo(14, -31);
+    ctx.lineTo(3, -23);
+    ctx.closePath();
+    ctx.fill();
+
+    // White Muzzle Triangle
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, -13);
+    ctx.lineTo(-8, -4);
+    ctx.lineTo(8, -4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Little pink open-mouth "meow!"
+    ctx.fillStyle = '#ff758f';
+    ctx.beginPath();
+    ctx.arc(0, -6, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wide Startled Yellow Eyes!
+    ctx.fillStyle = '#ffd60a';
+    ctx.beginPath();
+    ctx.arc(-5, -14, 4.2, 0, Math.PI * 2);
+    ctx.arc(5, -14, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pupils
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(-5, -14, 1.9, 0, Math.PI * 2);
+    ctx.arc(5, -14, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // White Whiskers
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-7, -8); ctx.lineTo(-18, -10);
+    ctx.moveTo(-7, -6); ctx.lineTo(-18, -5);
+    ctx.moveTo(7, -8); ctx.lineTo(18, -10);
+    ctx.moveTo(7, -6); ctx.lineTo(18, -5);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Floating Character Name Tag for Catdaddy
+    drawNameTag(x, y - jumpOffset - 46 * scale, 'CATDADDY', '#ffd60a');
+}
+
+function drawClueOverlay() {
+    if (!state.activeClue || state.mode !== 'PLAYING') return;
+    const spot = activeSpots[state.activeClue.spotIndex];
+    if (!spot) return;
+
+    ctx.save();
+    if (state.activeClue.type === 'EYES') {
+        // Pair of peeking startled yellow eyes in the shadows!
+        ctx.fillStyle = '#111111';
+        ctx.beginPath();
+        ctx.roundRect(spot.x - 16, spot.y - 6, 32, 14, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffd60a';
+        ctx.beginPath();
+        ctx.arc(spot.x - 7, spot.y + 1, 4, 0, Math.PI * 2);
+        ctx.arc(spot.x + 7, spot.y + 1, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.arc(spot.x - 7, spot.y + 1, 1.8, 0, Math.PI * 2);
+        ctx.arc(spot.x + 7, spot.y + 1, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+    } else if (state.activeClue.type === 'TAIL') {
+        // Swishing black tail poking out the side
+        const wag = Math.sin(performance.now() * 0.015) * 8;
+        ctx.strokeStyle = '#16161a';
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(spot.x + spot.w * 0.35, spot.y + 10);
+        ctx.quadraticCurveTo(spot.x + spot.w * 0.55, spot.y - 10 + wag, spot.x + spot.w * 0.48, spot.y - 26 + wag);
+        ctx.stroke();
+
+    } else if (state.activeClue.type === 'MEOW') {
+        // Cute comic speech bubble
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#16161a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(spot.x - 36, spot.y - spot.h / 2 - 34, 72, 26, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#d62828';
+        ctx.font = 'bold 13px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('MEOW!', spot.x, spot.y - spot.h / 2 - 16);
+    }
+    ctx.restore();
+}
+
+function render() {
+    ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    // 1. Living Room Background
+    drawRoomBackground();
+
+    // 2. Depth-sort furniture spots, player, and cat by Y position for 2.5D perspective
+    const renderables = [];
+
+    activeSpots.forEach((spot, index) => {
+        renderables.push({
+            y: spot.y + spot.h * 0.35,
+            draw: () => drawHidingSpot(spot, index)
+        });
+    });
+
+    renderables.push({
+        y: player.y + 30,
+        draw: () => drawLadyCharacter()
+    });
+
+    if (cat.visible) {
+        const jumpHeight = Math.sin(cat.startledJump * Math.PI) * 38;
+        renderables.push({
+            y: cat.y + 20,
+            draw: () => drawTuxedoCat(cat.x, cat.y, 1.05, jumpHeight)
+        });
+    }
+
+    renderables.sort((a, b) => a.y - b.y);
+    renderables.forEach(item => item.draw());
+
+    // 3. Draw active arcade clue on top of furniture so it's readable
+    drawClueOverlay();
+
+    // 4. Draw Confetti Particles
+    state.particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    });
+
+    // 5. Draw Floating Feedback Text
+    state.floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life);
+        ctx.font = 'bold 16px "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#18121e';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+}
+
+// ==========================================
+// 7. MAIN ANIMATION LOOP & UI BUTTONS
+// ==========================================
+function gameLoop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+    lastTime = timestamp;
+
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+// Wire external arcade buttons
+document.getElementById('btn-start-game').addEventListener('click', startNewGame);
+document.getElementById('btn-restart').addEventListener('click', startNewGame);
+document.getElementById('btn-search-action').addEventListener('click', () => {
+    sfx.init();
+    checkNearestSpot();
+});
+
+document.getElementById('btn-mute').addEventListener('click', (e) => {
+    const isMuted = sfx.toggleMute();
+    e.target.textContent = isMuted ? '🔇 SOUND: OFF' : '🔊 SOUND: ON';
+});
+
+// Initialize preview room scene behind start overlay
+window.onload = function () {
+    activeSpots = allHidingSpots.filter(s => s.minLevel <= 1).map(s => ({ ...s }));
+    cat.visible = true;
+    cat.x = 335;
+    cat.y = 335;
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
